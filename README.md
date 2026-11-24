@@ -34,6 +34,10 @@ fournir son nom en argument ou le saisir lorsque le script le demande :
 ./scripts/create-react-native-project-wsl.sh
 ```
 
+Les nouveaux projets sont configurés pour inclure le bundle JavaScript dans
+l'APK Debug et désactiver le support de développement React Native dans ce
+mode autonome.
+
 Les projets générés sont configurés pour compiler uniquement l’ABI `x86_64`,
 comme le projet d’exemple, afin d’éviter de compiler les bibliothèques natives
 pour plusieurs architectures. Le cache de build Gradle est aussi activé pour
@@ -78,8 +82,39 @@ L'APK Debug est produit dans
 `examples/android-hello-world/android/app/build/outputs/apk/debug/app-debug.apk`.
 Cette commande inclut le bundle JavaScript dans l'APK et désactive le support
 de développement React Native pour que l'application démarre sans Metro. Le
-menu de développement et React Native DevTools ne sont donc pas disponibles
-dans cet APK autonome.
+menu de développement n'est donc pas disponible dans cet APK autonome.
+
+Pour le développement avec Metro, construire l'image puis démarrer le serveur
+dans un terminal :
+
+```sh
+./scripts/build-docker-image-wsl.sh
+./scripts/start-metro-wsl.sh android-hello-world
+```
+
+Dans un second terminal, construire puis lancer la variante Debug connectée à
+Metro :
+
+```sh
+./scripts/build-android-app-wsl.sh --metro android-hello-world
+./scripts/run-android-app-wsl.sh --metro android-hello-world
+```
+
+Le serveur écoute sur le port `8081` (modifiable avec `METRO_PORT`).
+Avec `--metro`, le script configure automatiquement `adb reverse` sur l'AVD
+sélectionné via `ADB_HOST` et `ADB_PORT`. Le port `8081` de l'AVD est
+redirigé vers le port Metro sur la machine du serveur ADB. Ce port doit donc
+être accessible sur `localhost` depuis Windows lorsque le serveur ADB est
+sous Windows.
+
+Si le port Metro est modifié, utiliser la même valeur pour les deux scripts :
+
+```sh
+METRO_PORT=8082 ./scripts/start-metro-wsl.sh android-hello-world
+METRO_PORT=8082 ./scripts/run-android-app-wsl.sh --metro android-hello-world
+```
+
+Le serveur s'exécute sans interface graphique dans le conteneur.
 
 Les compilations Release et Debug s’exécutent en deux invocations Gradle : les
 bibliothèques natives d’abord, puis l’APK. Chaque invocation utilise
@@ -126,9 +161,19 @@ Pour installer et démarrer l'APK Debug, le construire d'abord avec
 ./scripts/run-android-app-wsl.sh --debug android-hello-world
 ```
 
+Pour afficher en continu les entrées logcat du processus de l'application :
+
+```sh
+./scripts/logcat-android-app-wsl.sh android-hello-world
+```
+
+L'application doit déjà être démarrée. Pour plusieurs AVD, choisir celui à
+utiliser avec `ANDROID_SERIAL=emulator-5554`.
+
 Le script utilise le serveur ADB Windows à l’adresse `localhost` si
 `networkingMode=mirrored` est configuré dans `[wsl2]` de `.wslconfig`; sinon,
-il utilise l’adresse de passerelle WSL. Le port est `5037`. Pour plusieurs
+il utilise l’adresse de passerelle WSL. Ces valeurs peuvent être remplacées
+avec `ADB_HOST` et `ADB_PORT` (par défaut `5037`). Pour plusieurs
 AVD, choisir celui à utiliser avec
 `ANDROID_SERIAL=emulator-5554 ./scripts/run-android-app-wsl.sh android-hello-world`.
 

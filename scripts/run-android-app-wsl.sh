@@ -5,25 +5,40 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 
 BUILD_VARIANT="Release"
+DEBUG_OPTION=""
 PROJECT_NAME=""
 for arg in "$@"; do
   case "$arg" in
-    --debug)
+    --debug|--metro)
+      if [[ -n "$DEBUG_OPTION" && "$DEBUG_OPTION" != "$arg" ]]; then
+        echo "Usage: $0 [--debug|--metro] [ProjectName]" >&2
+        exit 1
+      fi
+      DEBUG_OPTION="$arg"
       BUILD_VARIANT="Debug"
       ;;
     -*)
-      echo "Usage: $0 [--debug] [ProjectName]" >&2
+      echo "Usage: $0 [--debug|--metro] [ProjectName]" >&2
       exit 1
       ;;
     *)
       if [[ -n "$PROJECT_NAME" ]]; then
-        echo "Usage: $0 [--debug] [ProjectName]" >&2
+        echo "Usage: $0 [--debug|--metro] [ProjectName]" >&2
         exit 1
       fi
       PROJECT_NAME="$arg"
       ;;
   esac
 done
+
+if [[ "$DEBUG_OPTION" == "--metro" ]]; then
+  METRO_PORT="${METRO_PORT:-8081}"
+  if [[ ! "$METRO_PORT" =~ ^[0-9]{1,5}$ ]] || (( 10#$METRO_PORT < 1 || 10#$METRO_PORT > 65535 )); then
+    echo "METRO_PORT must be an integer between 1 and 65535." >&2
+    exit 1
+  fi
+  METRO_PORT=$((10#$METRO_PORT))
+fi
 
 if [[ -z "$PROJECT_NAME" ]]; then
   if [[ ! -t 0 ]]; then
@@ -63,8 +78,8 @@ fi
 
 if [[ ! -f "$APK" ]]; then
   BUILD_COMMAND="./scripts/build-android-app-wsl.sh"
-  if [[ "$BUILD_VARIANT" == "Debug" ]]; then
-    BUILD_COMMAND+=" --debug"
+  if [[ -n "$DEBUG_OPTION" ]]; then
+    BUILD_COMMAND+=" $DEBUG_OPTION"
   fi
   echo "APK not found. Build it first with $BUILD_COMMAND $PROJECT_NAME" >&2
   exit 1
@@ -122,6 +137,11 @@ elif [[ "${#EMULATORS[@]}" -eq 0 ]]; then
 else
   echo "Multiple AVDs found: ${EMULATORS[*]}. Set ANDROID_SERIAL to choose one." >&2
   exit 1
+fi
+
+if [[ "$DEBUG_OPTION" == "--metro" ]]; then
+  echo "Forwarding emulator port 8081 to port $METRO_PORT on ADB host $ADB_HOST..."
+  "${ADB[@]}" -s "$DEVICE" reverse tcp:8081 "tcp:$METRO_PORT"
 fi
 
 "${ADB[@]}" -s "$DEVICE" install -r "$APK"

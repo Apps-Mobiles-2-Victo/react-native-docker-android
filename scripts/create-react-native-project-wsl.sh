@@ -98,7 +98,7 @@ if docker run --rm --ulimit nofile=10240 \
 
     if [ "$status" -eq 0 ]; then
       # Android-only projects do not need @react-native-community/cli-platform-ios.
-      node - "$1" <<NODE
+      node - "$1" <<'NODE'
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -124,6 +124,72 @@ for (const dependency of [
   "react-test-renderer",
 ]) {
   delete packageJson.devDependencies[dependency];
+}
+
+const androidAppDir = path.join(projectDir, "android", "app");
+const gradlePath = path.join(androidAppDir, "build.gradle");
+let gradle = fs.readFileSync(gradlePath, "utf8");
+
+function replaceOnce(source, marker, replacement, description) {
+  const index = source.indexOf(marker);
+  if (index === -1 || source.indexOf(marker, index + marker.length) !== -1) {
+    throw new Error("Could not uniquely locate " + description + " in " + gradlePath);
+  }
+  return source.slice(0, index) + replacement + source.slice(index + marker.length);
+}
+
+gradle = replaceOnce(
+  gradle,
+  "apply plugin: \"com.facebook.react\"\n",
+  "apply plugin: \"com.facebook.react\"\n\ndef bundleDebugJs = providers.gradleProperty(\"bundleDebugJs\").getOrElse(\"false\").toBoolean()\n",
+  "React Native Gradle plugin",
+);
+gradle = replaceOnce(
+  gradle,
+  "react {\n",
+  "react {\n    debuggableVariants = bundleDebugJs ? [\"debugOptimized\"] : [\"debug\", \"debugOptimized\"]\n",
+  "React Native configuration block",
+);
+
+const applicationId = gradle.match(/^(\s*applicationId\s+.*)$/m);
+if (!applicationId) {
+  throw new Error("Could not locate applicationId in " + gradlePath);
+}
+gradle = replaceOnce(
+  gradle,
+  applicationId[0],
+  applicationId[0] + "\n        buildConfigField \"boolean\", \"BUNDLE_DEBUG_JS\", bundleDebugJs.toString()",
+  "applicationId",
+);
+fs.writeFileSync(gradlePath, gradle);
+
+function findMainApplications(directory) {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const entryPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      return findMainApplications(entryPath);
+    }
+    return entry.name === "MainApplication.kt" ? [entryPath] : [];
+  });
+}
+
+const mainApplicationFiles = findMainApplications(path.join(androidAppDir, "src", "main", "java"));
+if (mainApplicationFiles.length !== 1) {
+  throw new Error("Expected one MainApplication.kt, found " + mainApplicationFiles.length);
+}
+const mainApplicationPath = mainApplicationFiles[0];
+let mainApplication = fs.readFileSync(mainApplicationPath, "utf8");
+if (!mainApplication.includes("useDevSupport =")) {
+  const hostStart = mainApplication.indexOf("getDefaultReactHost(");
+  const hostEnd = mainApplication.indexOf("\n    )", hostStart);
+  if (hostStart === -1 || hostEnd === -1) {
+    throw new Error("Could not locate getDefaultReactHost call in " + mainApplicationPath);
+  }
+  mainApplication =
+    mainApplication.slice(0, hostEnd) +
+    "\n      useDevSupport = BuildConfig.DEBUG && !BuildConfig.BUNDLE_DEBUG_JS," +
+    mainApplication.slice(hostEnd);
+  fs.writeFileSync(mainApplicationPath, mainApplication);
 }
 
 fs.writeFileSync(packagePath, JSON.stringify(packageJson, null, 2) + "\n");

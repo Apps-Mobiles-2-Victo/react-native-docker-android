@@ -45,16 +45,22 @@ REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 
 PARALLEL_BUILD=1
 PARALLEL_OPTION=""
+DEBUG_OPTION=""
 BUILD_VARIANT="Release"
 PROJECT_NAME=""
 for arg in "$@"; do
   case "$arg" in
-    --debug)
+    --debug|--metro)
+      if [[ -n "$DEBUG_OPTION" && "$DEBUG_OPTION" != "$arg" ]]; then
+        echo "Usage: $0 [--debug|--metro] [--parallel|--no-parallel] [ProjectName]" >&2
+        exit 1
+      fi
+      DEBUG_OPTION="$arg"
       BUILD_VARIANT="Debug"
       ;;
     --parallel|--no-parallel)
       if [[ -n "$PARALLEL_OPTION" && "$PARALLEL_OPTION" != "$arg" ]]; then
-        echo "Usage: $0 [--debug] [--parallel|--no-parallel] [ProjectName]" >&2
+        echo "Usage: $0 [--debug|--metro] [--parallel|--no-parallel] [ProjectName]" >&2
         exit 1
       fi
       PARALLEL_OPTION="$arg"
@@ -63,12 +69,12 @@ for arg in "$@"; do
       fi
       ;;
     -*)
-      echo "Usage: $0 [--debug] [--parallel|--no-parallel] [ProjectName]" >&2
+      echo "Usage: $0 [--debug|--metro] [--parallel|--no-parallel] [ProjectName]" >&2
       exit 1
       ;;
     *)
       if [[ -n "$PROJECT_NAME" ]]; then
-        echo "Usage: $0 [--debug] [--parallel|--no-parallel] [ProjectName]" >&2
+        echo "Usage: $0 [--debug|--metro] [--parallel|--no-parallel] [ProjectName]" >&2
         exit 1
       fi
       PROJECT_NAME="$arg"
@@ -96,7 +102,7 @@ else
 fi
 
 GRADLE_BUILD_ARGS=("${GRADLE_PARALLEL_ARGS[@]}")
-if [[ "$BUILD_VARIANT" == "Debug" ]]; then
+if [[ "$DEBUG_OPTION" == "--debug" ]]; then
   GRADLE_BUILD_ARGS+=(-PbundleDebugJs=true)
 fi
 
