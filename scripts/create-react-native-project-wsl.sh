@@ -200,7 +200,7 @@ NODE
     if [ "$status" -eq 0 ]; then
       rm -rf "$1/ios" "$1/__tests__"
       rm -f "$1/jest.config.js" "$1/.eslintrc.js" "$1/eslint.config.js"
-      (cd "$1" && npm install @react-navigation/native react-native-screens @react-navigation/native-stack) || status=$?
+      (cd "$1" && npm install @react-navigation/native react-native-screens @react-navigation/native-stack react-native-nitro-sqlite react-native-nitro-modules) || status=$?
     fi
 
     if [ "$status" -eq 0 ]; then
