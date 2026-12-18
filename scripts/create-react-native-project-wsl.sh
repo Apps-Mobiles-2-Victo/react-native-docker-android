@@ -77,6 +77,10 @@ if ! command -v docker >/dev/null 2>&1; then
   exit 1
 fi
 
+if ! docker image inspect react-native-android:latest >/dev/null 2>&1; then
+  "$SCRIPT_DIR/build-docker-image-wsl.sh"
+fi
+
 show_wsl_memory "avant la création du projet"
 
 if docker run --rm --ulimit nofile=10240 \

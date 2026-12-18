@@ -18,9 +18,10 @@ The image preloads the Gradle Wrapper distribution selected by the
 `GRADLE_USER_HOME=/opt/gradle-home`, so `./gradlew` can start without
 downloading Gradle in ephemeral CI containers.
 
-Sous WSL, depuis la racine du dépôt, récupérer l’image publiée sur GHCR
-(l’image locale est construite si elle n’est pas disponible) avec le tag
-`react-native-android` :
+Sous WSL, le script de création vérifie automatiquement que l’image
+`react-native-android` est disponible. Si elle ne l’est pas, il récupère
+l’image publiée sur GHCR ou la construit localement. Pour préparer l’image
+manuellement :
 
 ```sh
 ./scripts/build-docker-image-wsl.sh
